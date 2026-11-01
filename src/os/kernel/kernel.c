@@ -36,6 +36,8 @@ void init(){
     }
 }
 
+static exfat_instance_t boot_FS;
+
 __attribute__((section(".start")))
 void kernel_main(void){
     init();
@@ -66,7 +68,9 @@ void kernel_main(void){
                             serial_write(buff[i]);
                         }
                         serial_write('\n');
+                        boot_FS = instance;
                         kfree(buff);
+                        break;
                     }
                 }
             }
