@@ -10,7 +10,7 @@
 #include "drivers/acpi/acpi.h"
 #include "drivers/component_bus/common.h"
 
-uint32_t *kernel_size_SECTORS = (uint32_t*)0x8F00; //? placed here by the bootloader
+static uint32_t *kernel_size_SECTORS = (uint32_t*)0x8F00; //? placed here by the bootloader
 
 void init(){
     serial_init();
@@ -37,6 +37,7 @@ void init(){
 }
 
 static exfat_instance_t boot_FS;
+static bool found_boot_FS = false;
 
 __attribute__((section(".start")))
 void kernel_main(void){
@@ -45,56 +46,51 @@ void kernel_main(void){
     size_t size_disk_devices = 0;
     disk_device_t** drives = get_disk_devices(DISK_SATA, &size_disk_devices);
     for(uint64_t i = 0; i<size_disk_devices; i++){
-        if(drives[i]->type != DISK_NONE){
-            serial_print_hexLN(i);
-            serial_printLN(drives[i]->name);
-            mbr_partition_t **partitions = (mbr_partition_t**)kalloc(sizeof(mbr_partition_t**)*4); 
-            int16_t entries = MBR_get_partitions(drives[i], partitions);
-            if(entries == -1){
-                kfree(partitions);
-            }else{
-                serial_print_hexLN(entries);
-                for(uint64_t f = 0; f<entries; f++){
-                    if(partitions[f]->type == 0x07){
-                        exfat_instance_t instance = EXFAT_init(drives[i], partitions[f]);
-                        exfat_file_entry_t *hello_file = EXFAT_open_file(&instance, "/ketone/hello");
-                        if(hello_file == NULL){
-                            continue; //* not found, sad
-                        }
+        if(drives[i]->type == DISK_NONE){
+            continue;
+        }
+        serial_print_hexLN(i);
+        serial_printLN(drives[i]->name);
+        mbr_partition_t **partitions = (mbr_partition_t**)kalloc(sizeof(mbr_partition_t*)*4);
+        int16_t entries = MBR_get_partitions(drives[i], partitions);
+        if(entries == -1){
+            kfree(partitions);
+            break;
+        }
 
-                        size_t hello_file_size;
-                        uint8_t *buff = EXFAT_read_file_ALL(hello_file, &hello_file_size);
-                        for(uint64_t i = 0; i<hello_file_size; i++){
-                            serial_write(buff[i]);
-                        }
-                        serial_write('\n');
-                        boot_FS = instance;
-                        kfree(buff);
-                        break;
-                    }
+        serial_print_hexLN(entries);
+        for(uint64_t f = 0; f<entries; f++){
+            if(partitions[f]->type == 0x07){
+                exfat_instance_t instance = EXFAT_init(drives[i], partitions[f]);
+                exfat_file_entry_t *hello_file = EXFAT_open_file(&instance, "/ketone/hello");
+
+                if(hello_file == NULL){
+                    continue; //* not found, sad
                 }
+
+                size_t hello_file_size;
+                uint8_t *buff = EXFAT_read_file_ALL(hello_file, &hello_file_size);
+
+                for(uint64_t k = 0; k<hello_file_size; k++){
+                    serial_write(buff[k]);
+
+                }
+                serial_write('\n');
+
+                boot_FS = instance;
+                found_boot_FS = true;
+
+                kfree(buff);
+                kfree(partitions);
+                break;
             }
         }
-    }
 
-    /*
-    PCIE_init();
-    //PCIE_print_devices();
-    size_t got = 0;
-    component_device_t* PCIE_devices = PCIE_get_devices(&got);
-    serial_print_hex64LN(got);
-    for(uint16_t i = 0; i<got; i++){
-        serial_print_hex64(PCIE_devices[i].bus);
-        serial_print(":");
-        serial_print_hex64(PCIE_devices[i].device);
-        serial_print(".");
-        serial_print_hex64(PCIE_devices[i].function);
-        serial_print("      ");
-        serial_print(COMPONENT_vendor_name(PCIE_devices[i].vendor_id));
-        serial_print("      ");
-        serial_print_hexLN(PCIE_devices[i].vendor_id);
+        if (found_boot_FS) {
+            kfree(partitions);
+            break;
+        }
     }
-    */
 
     //PCIE_print_devices();
 
