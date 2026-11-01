@@ -8,9 +8,7 @@
 #include "drivers/fs/mbr/mbr.h"
 #include "drivers/fs/exfat/exfat.h"
 #include "drivers/acpi/acpi.h"
-#include "drivers/component_bus/pcie/pcie.h"
 #include "drivers/component_bus/common.h"
-#include "drivers/disk/sata/sata.h"
 
 uint32_t *kernel_size_SECTORS = (uint32_t*)0x8F00; //? placed here by the bootloader
 
@@ -20,12 +18,13 @@ void init(){
     *kernel_size_SECTORS += 4; //? some offset
     serial_print("Kernel size: ");
     serial_print_hexLN((*kernel_size_SECTORS)*512);
+    //?              root heap: 1 GiB                                          256 MiB
+    mem_manager_init(0x40000000,      *kernel_size_SECTORS, (uint32_t*)0x8F04, 0x10000000);
     if(!ACPI_init()){
         serial_printLN("ACPI init fail !");
         halt();
     }
-    //?              root heap: 1 GiB                                          256 MiB
-    mem_manager_init(0x40000000,      *kernel_size_SECTORS, (uint32_t*)0x8F04, 0x10000000);
+    init_MMIO_region();
 
     uint32_t *kernel_size_SECTORS_new = (uint32_t*)kalloc(sizeof(uint32_t));
     *kernel_size_SECTORS_new = *kernel_size_SECTORS;
@@ -58,7 +57,7 @@ void kernel_main(void){
                         exfat_instance_t instance = EXFAT_init(drives[i], partitions[f]);
                         exfat_file_entry_t *hello_file = EXFAT_open_file(&instance, "/ketone/hello");
                         if(hello_file == NULL){
-                            continue; //? not found, sad
+                            continue; //* not found, sad
                         }
 
                         size_t hello_file_size;

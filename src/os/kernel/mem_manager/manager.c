@@ -199,6 +199,33 @@ static bool low_heap_init(size_t low_heap_size){
     return true;
 }
 
+bool init_MMIO_region(){
+    uint64_t start_hole = 0;
+    uint64_t end_hole = 0;
+    bool success = find_mmio_hole(&start_hole, &end_hole);
+    if(success){
+        serial_print("MMIO hole start: ");
+        serial_print_hex64LN(start_hole);
+        serial_print("MMIO hole end: ");
+        serial_print_hex64LN(end_hole);
+    }else{
+        serial_printLN("MEMORY MAN: unable to find MMIO hole");
+        return false;
+    }
+
+    bump_heap = (bump_heap_t*)kalloc(sizeof(bump_heap_t));
+    if (bump_heap == NULL) {
+        serial_printLN("MEMORY MAN: unable to allocate bump heap");
+        return false;
+    }
+
+    bump_heap->start = start_hole;
+    bump_heap->size = end_hole-start_hole;
+    bump_heap->next = start_hole;
+
+    return true;
+}
+
 void mem_manager_init(size_t size, uint32_t kernel_size_SECTORS, uint32_t *e820_addr, size_t low_heap_size){
     kernel_size_SECTORS *= 512;
     memory_map = (e820_map*)e820_addr;
@@ -281,25 +308,6 @@ void mem_manager_init(size_t size, uint32_t kernel_size_SECTORS, uint32_t *e820_
         serial_printLN("MEMORY MAN: Unable to setup low heap");
         halt();
     }
-
-    uint64_t start_hole = 0;
-    uint64_t end_hole = 0;
-    bool success = find_mmio_hole(&start_hole, &end_hole);
-    if(success){
-        serial_print("MMIO hole start: ");
-        serial_print_hex64LN(start_hole);
-        serial_print("MMIO hole end: ");
-        serial_print_hex64LN(end_hole);
-    }else{
-        serial_printLN("MEMORY MAN: unable to find MMIO hole");
-        halt();
-    }
-
-    bump_heap = (bump_heap_t*)kalloc(sizeof(bump_heap_t));
-
-    bump_heap->start = start_hole;
-    bump_heap->size = end_hole-start_hole;
-    bump_heap->next = start_hole;
 }
 
 void* kalloc(size_t size){

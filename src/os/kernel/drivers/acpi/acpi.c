@@ -1,5 +1,6 @@
 #include "acpi.h"
 #include "../../utils.h"
+#include "../../mem_manager/manager.h"
 #include "../../io/serial/serial.h"
 
 static rsdt_header_t *RSD_T = NULL;
@@ -29,7 +30,12 @@ bool ACPI_init(){
                     if(acpi_checksum(RSD_T_a, RSD_T_a->length)){
                         //serial_printLN("ACPI found RSD_T");
 
-                        RSD_T = RSD_T_a;
+                        RSD_T = kalloc(RSD_T_a->length);
+                        if(RSD_T == NULL) {
+                            serial_printLN("ACPI: cannot allocate memory for RSD_P");
+                            return false;
+                        }
+                        memcpy(RSD_T_a, RSD_T, RSD_T_a->length);
                         return true;
                     }
                 }

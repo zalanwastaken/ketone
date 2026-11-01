@@ -31,6 +31,7 @@ void* alloc(heap_t **heap, size_t size);
 void* alloc_aligned(heap_t **heap, size_t size, size_t alignment);
 void free(heap_t **heap, void *ptr);
 
+bool init_MMIO_region();
 void mem_manager_init(size_t size, uint32_t kernel_size_SECTORS, uint32_t *e820_addr, size_t low_heap_size);
 void* kalloc(size_t size);
 void* low_kalloc(size_t size);
