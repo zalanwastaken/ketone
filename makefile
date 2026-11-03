@@ -6,7 +6,7 @@ AS = nasm
 
 CFLAGS = -m64 -ffreestanding -pedantic -msse2 -mmmx -msse -fno-pie -fno-pic -fno-stack-protector -c
 LDFLAGS = -m64 -ffreestanding -fno-pie -fno-pic -no-pie -nostdlib -fno-stack-protector -Wl,--oformat=binary -T link.ld
-ASFLAGS = -f elf
+ASFLAGS = -f elf64
 
 # ---- sources ----
 SRC_C   := $(shell find src/os/kernel -name "*.c")
@@ -87,7 +87,7 @@ build/os.img: build/bootloader.bin build/bootloader_s2.bin build/kernel.bin buil
 
 # ---- run ----
 run: all
-	qemu-system-x86_64 -drive format=raw,file=build/os.img -m 4G -serial stdio -audiodev alsa,id=snd0 -machine pcspk-audiodev=snd0 -vga qxl -machine q35
+	qemu-system-x86_64 -drive format=raw,file=build/os.img -m 4G -serial stdio -audiodev alsa,id=snd0 -machine pcspk-audiodev=snd0 -vga qxl -machine q35 -no-reboot
 
 # ---- debug ----
 debug: all
