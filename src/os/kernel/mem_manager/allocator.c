@@ -1,4 +1,5 @@
 #include "manager.h"
+#include "../io/serial/serial.h"
 
 void* alloc(heap_t **heap, size_t size){
     if(size == 0){
@@ -6,7 +7,8 @@ void* alloc(heap_t **heap, size_t size){
     }
 
     uint64_t needed = (size + (*heap)->block_size - 1) / (*heap)->block_size; //? this is a truncating division
-    int64_t start = -1; //? used -1 here because start cannot be in -ve so -1 here means no valid start was found
+    uint64_t start = 0;
+    bool start_found = false;
     uint64_t i = 0;
 
     while ((*heap)->max_size / (*heap)->block_size > i){
@@ -21,11 +23,12 @@ void* alloc(heap_t **heap, size_t size){
 
             if (free){
                 start = i;
+                start_found = true;
                 break;
             }
             i++;
         }else{
-            start = -1;
+            start_found = false;
             if ((*heap)->blocks[i].end_block > i){
                 i = (*heap)->blocks[i].end_block;
             }else{
@@ -36,7 +39,7 @@ void* alloc(heap_t **heap, size_t size){
         i++;
     }
 
-    if(start == -1){
+    if(!start_found){
         return NULL;
     }
 
