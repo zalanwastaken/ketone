@@ -47,7 +47,7 @@ bool ACPI_init(){
 
 rsdt_header_t* ACPI_get_table(const char *name){
     if(RSD_T == NULL){
-        serial_printLN("ACPI RSD_T not found or not init");
+        serial_printLN("ACPI: RSD_T not found or not init");
         return NULL;
     }
 

@@ -15,7 +15,6 @@
 #include "../../../utils.h"
 
 uint16_t read_u16_le(uint8_t *buff, uint64_t offset){
-
     return  ((uint16_t)buff[offset]) |
             ((uint16_t)buff[offset + 1] << 8);
 }
