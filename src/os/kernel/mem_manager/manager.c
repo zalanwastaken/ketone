@@ -18,6 +18,8 @@
 #define FOUR_GIB 0x100000000ULL
 #define MAX_RANGES (E820_MAX_ENTRIES + 8)
 
+extern uint8_t kernel_end_linker[]; //? from linker script
+
 typedef struct {
     uint64_t base_address;
     uint16_t segment_group;
@@ -230,7 +232,7 @@ void mem_manager_init(size_t size, uint32_t kernel_size_SECTORS, uint32_t *e820_
     kernel_size_SECTORS *= 512;
     memory_map = (e820_map*)e820_addr;
 
-    uint64_t kernel_end = KERNEL_START + (uint64_t)kernel_size_SECTORS;
+    uint64_t kernel_end = (uint64_t)kernel_end_linker;
     uint64_t table_bytes = sizeof(allocation_t) * (size / 512);
     uint64_t total = sizeof(heap_t) + table_bytes + 0xFFF + size;
 

@@ -21,5 +21,5 @@ SECTIONS {
         *(.bss*)
     }
 
-    kernel_end = .;
+    kernel_end_linker = .;
 }
