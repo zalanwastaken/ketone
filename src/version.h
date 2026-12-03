@@ -1,0 +1,12 @@
+#pragma once
+
+#define STRINGIFY_INNER(x) #x
+#define STRINGIFY(x) STRINGIFY_INNER(x)
+
+#define VER_MAJOR 0
+#define VER_MINOR 0
+#define VER_PATCH 0
+
+#define VER_CODENAME "INF-DEV"
+
+#define VER STRINGIFY(VER_MAJOR) "." STRINGIFY(VER_MINOR) "." STRINGIFY(VER_PATCH)

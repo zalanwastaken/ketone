@@ -67,8 +67,8 @@ build/exfat.img: $(ROOTFS_FILES) build/kernel.bin
 	@echo "FS $@"
 	@mkfs.exfat -F $@
 
-	@LOOPDEV=$$(udisksctl loop-setup --file $@ --no-user-interaction | sed -n 's/.* as \(.*\)\./\1/p'); \
-	MOUNTPOINT=$$(udisksctl mount -b "$$LOOPDEV" --no-user-interaction | sed -n 's/.* at \(.*\)/\1/p'); \
+	@LOOPDEV=$$(udisksctl loop-setup --file $@ | sed -n 's/.* as \(.*\)\./\1/p'); \
+	MOUNTPOINT=$$(udisksctl mount -b "$$LOOPDEV" | sed -n 's/.* at \(.*\)/\1/p'); \
 	cp -r rootfs/. "$$MOUNTPOINT/"; \
 	udisksctl unmount -b "$$LOOPDEV" --no-user-interaction; \
 	udisksctl loop-delete -b "$$LOOPDEV" --no-user-interaction

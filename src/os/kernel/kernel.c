@@ -2,6 +2,7 @@
 
 #include "io/serial/serial.h"
 #include "mem_manager/manager.h"
+#include "interrupts/interrupts.h"
 #include "utils.h"
 
 #include "drivers/disk/common.h"
@@ -9,19 +10,26 @@
 #include "drivers/fs/exfat/exfat.h"
 #include "drivers/acpi/acpi.h"
 #include "drivers/component_bus/common.h"
+#include "io/logger.h"
+
+#include "../../version.h"
 
 static uint32_t *kernel_size_SECTORS = (uint32_t*)0x8F00; //? placed here by the bootloader
 
 void init(){
     serial_init();
-    serial_printLN("HALLO FROM THE KETONE KERNEL IN 64BIT MODE !");
+    LOG("================================");
+    LOG("|             KETONE           |");
+    LOG("|             "VER"            |");
+    LOG("|             "VER_CODENAME"          |");
+    LOG("================================");
+
     *kernel_size_SECTORS += 4; //? some offset
-    serial_print("Kernel size: ");
-    serial_print_hexLN((*kernel_size_SECTORS)*512);
+    LOG_INFO("Kernel size: %u", (*kernel_size_SECTORS)*512);
     //?              root heap: 1 GiB                                          256 MiB
     mem_manager_init(0x40000000,      *kernel_size_SECTORS, (uint32_t*)0x8F04, 0x10000000);
     if(!ACPI_init()){
-        serial_printLN("ACPI init fail !");
+        LOG_ERROR("ACPI init fail !");
         halt();
     }
     init_MMIO_region();
@@ -31,7 +39,7 @@ void init(){
     kernel_size_SECTORS = kernel_size_SECTORS_new;
 
     if(!component_bus_init()){
-        serial_printLN("component bus init fail !");
+        LOG_ERROR("component bus init fail !");
         halt();
     }
 }
@@ -49,8 +57,7 @@ void kernel_main(void){
         if(drives[i]->type == DISK_NONE){
             continue;
         }
-        serial_print_hexLN(i);
-        serial_printLN(drives[i]->name);
+        LOG_INFO("%llx %s", i, drives[i]->name);
         mbr_partition_t **partitions = (mbr_partition_t**)kalloc(sizeof(mbr_partition_t*)*4);
         int16_t entries = MBR_get_partitions(drives[i], partitions);
         if(entries == -1){
@@ -58,7 +65,7 @@ void kernel_main(void){
             break;
         }
 
-        serial_print_hexLN(entries);
+        LOG_INFO("%x", entries);
         for(uint64_t f = 0; f<entries; f++){
             if(partitions[f]->type == 0x07){
                 exfat_instance_t instance = EXFAT_init(drives[i], partitions[f]);
@@ -73,7 +80,6 @@ void kernel_main(void){
 
                 for(uint64_t k = 0; k<hello_file_size; k++){
                     serial_write(buff[k]);
-
                 }
                 serial_write('\n');
 
@@ -93,6 +99,8 @@ void kernel_main(void){
     }
 
     //PCIE_print_devices();
+
+    IDT_init();
 
     halt();
 }
