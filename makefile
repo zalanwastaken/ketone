@@ -4,8 +4,8 @@ CC = gcc
 LD = gcc
 AS = nasm
 
-CFLAGS = -m64 -ffreestanding -pedantic -msse2 -mmmx -msse -fno-pie -fno-pic -fno-stack-protector -c
-LDFLAGS = -m64 -ffreestanding -fno-pie -fno-pic -no-pie -nostdlib -fno-stack-protector -Wl,--oformat=binary -T link.ld
+CFLAGS = -m64 -ffreestanding -pedantic -msse2 -mmmx -msse -fno-pie -fno-pic -fno-stack-protector -fno-omit-frame-pointer -fno-optimize-sibling-calls -c
+LDFLAGS = -m64 -ffreestanding -fno-pie -fno-pic -no-pie -nostdlib -fno-stack-protector -fno-optimize-sibling-calls -fno-omit-frame-pointer -Wl,--oformat=binary -T link.ld
 ASFLAGS = -f elf64
 
 # ---- sources ----
@@ -57,7 +57,7 @@ build/bootloader_s2.bin: src/os/bootloader/bootloader_s2.asm build/kernel.bin
 	@$(AS) -DSECTORS=$(KSECTORS) -f bin $< -o $@
 
 # ---- fs ----
-build/exfat.img: $(ROOTFS_FILES) build/kernel.bin
+build/exfat.img: $(ROOTFS_FILES)
 	@mkdir -p build
 	$(eval KSIZE := $(shell stat -c%s build/kernel.bin))
 	$(eval KSECTORS := $(shell echo $$(( ($(KSIZE) + 511) / 512 )) ))
