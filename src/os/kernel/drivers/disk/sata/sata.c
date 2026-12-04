@@ -1,7 +1,7 @@
 #include "sata.h"
 
 #include "../../component_bus/common.h"
-#include "../../../io/serial/serial.h"
+#include "../../../io/logger.h"
 #include "../../../mem_manager/manager.h"
 #include "../../../utils.h"
 
@@ -210,14 +210,9 @@ disk_device_t** SATA_get_disks(size_t *size){
             uint64_t ABAR = devices[i].bar[5].base;
             volatile uint32_t *HBA = (volatile uint32_t *)ABAR;
 
-            serial_print("SATA: ABAR: ");
-            serial_print_hexLN(ABAR);
-
-            serial_print("SATA: BAR valid: ");
-            serial_print_hexLN(devices[i].bar[5].is_valid);
-
-            serial_print("SATA: BAR size: ");
-            serial_print_hexLN(devices[i].bar[5].bar_size);
+            LOG_INFO("SATA: ABAR: %x", ABAR);
+            LOG_INFO("SATA: BAR valid: %x", devices[i].bar[5].is_valid);
+            LOG_INFO("SATA: BAR size: %x", devices[i].bar[5].bar_size);
             uint32_t cap = HBA[0];
             uint32_t ghc = HBA[1];
             uint32_t pi  = HBA[3];
@@ -236,18 +231,18 @@ disk_device_t** SATA_get_disks(size_t *size){
                 if(det == 3 && ipm == 1){
                     uint32_t sig = port->sig;
                     if(sig == ATAPI_SIG){
-                        serial_printLN("SATA: ATAPI is not supported :(");
+                        LOG_ERROR("SATA: ATAPI is not supported :(");
                         continue;
                     }
                     if(sig != SATA_SIG){
-                        serial_printLN("SATA: unknown device");
+                        LOG_ERROR("SATA: unknown device");
                         continue;
                     }
 
                     void *id_buff = low_kalloc_aligned(512, 512);
                     SATA_port_data_t *port_data = (SATA_port_data_t*)kalloc(sizeof(SATA_port_data_t));
                     if (!id_buff || !port_data) {
-                        serial_printLN("SATA: failed to allocate memory for ID");
+                        LOG_ERROR("SATA: failed to allocate memory for ID");
                         halt();
                     }
 
@@ -259,15 +254,15 @@ disk_device_t** SATA_get_disks(size_t *size){
 
                     uint64_t slot = ((cap >> 8) & 0x1F) + 1;
                     if (!SATA_port_configure(port, port_data, slot)) {
-                        serial_printLN("SATA: failed to configure port");
+                        LOG_ERROR("SATA: failed to configure port");
                         halt();
                     }
                     char *name = (char*)kalloc(sizeof(char)*41);
                     if(SATA_execute_command(port, port_data, &fis_to_send, id_buff, 512, false)) {
-                        serial_printLN("SATA: sent command");
+                        LOG_INFO("SATA: sent command");
                         SATA_get_model(id_buff, name);
                     }else {
-                        serial_printLN("SATA: failed to send command");
+                        LOG_ERROR("SATA: failed to send command");
                         halt();
                     }
 
@@ -284,10 +279,7 @@ disk_device_t** SATA_get_disks(size_t *size){
                     kfree(name);
                     low_kfree(id_buff);
 
-                    serial_print("SATA: fount SATA device !: ");
-                    serial_print_hex(sig);
-                    serial_print("  ");
-                    serial_printLN(dev->name);
+                    LOG_INFO("SATA: found SATA device !: %x  %s", sig, dev->name);
 
                     if(ret_IDX >= *size){
                         disk_device_t **buff = kalloc(sizeof(disk_device_t*)*(*size+16));

@@ -1,7 +1,7 @@
 #include "mbr.h"
 #include "../../disk/common.h"
 #include "../../../mem_manager/manager.h"
-#include "../../../io/serial/serial.h"
+#include "../../../io/logger.h"
 
 #define MBR_PARTITION_TABLE 0x1BE
 #define MBR_PARTITION_SIZE  16
@@ -42,12 +42,9 @@ int16_t MBR_get_partitions(disk_device_t *disk, mbr_partition_t **partitions){
             partitions_idx++;
 
             if (type == 0x07){
-                serial_print("MBR EXFAT: ");
-                serial_print_hexLN(partition->type);
-                serial_print("MBR EXFAT at: ");
-                serial_print_hexLN(partition->lba_start);
-                serial_print("MBR EXFAT sectors: ");
-                serial_print_hexLN(partition->sectors);
+                LOG_INFO("MBR EXFAT: %x", partition->type);
+                LOG_INFO("MBR EXFAT at: %x", partition->lba_start);
+                LOG_INFO("MBR EXFAT sectors: %x", partition->sectors);
             }
         }
     }

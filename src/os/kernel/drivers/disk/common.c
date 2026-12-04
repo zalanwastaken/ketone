@@ -1,7 +1,7 @@
 #include "common.h"
 
 #include "../../utils.h"
-#include "../../io/serial/serial.h"
+#include "../../io/logger.h"
 #include "../../mem_manager/manager.h"
 
 #include "ata/ata.h"
@@ -54,7 +54,7 @@ bool write_disk(disk_device_t *disk, uint32_t lba, uint16_t *buff){
         return ATA_write(disk, lba, buff);
         break;
     case DISK_SATA:
-        serial_printLN("SATA write not implemented yet");
+        LOG_ERROR("SATA write not implemented yet");
         halt();
     case DISK_NONE:
         break;

@@ -84,3 +84,86 @@ void serial_print_hex64LN(uint64_t val){
     serial_print("\n");
 }
 
+void serial_printf(const char *fmt, ...) {
+    va_list args;
+    va_start(args, fmt);
+
+    while (*fmt) {
+        if (*fmt != '%') {
+            serial_write(*fmt++);
+            continue;
+        }
+
+        fmt++;
+
+        if (*fmt == '%') {
+            serial_write('%');
+            fmt++;
+            continue;
+        }
+
+        bool long_long = false;
+
+        if (*fmt == 'l' && *(fmt + 1) == 'l') {
+            long_long = true;
+            fmt += 2;
+        }
+
+        switch (*fmt) {
+            case 's': {
+                const char *s = va_arg(args, const char *);
+                serial_print(s ? s : "(null)");
+                break;
+            }
+
+            case 'c': {
+                serial_write((char)va_arg(args, int));
+                break;
+            }
+
+            case 'd':
+            case 'i': {
+                int32_t val = va_arg(args, int);
+
+                if (val < 0) {
+                    serial_write('-');
+                    serial_print_dec((uint32_t)(-(int64_t)val));
+                } else {
+                    serial_print_dec((uint32_t)val);
+                }
+                break;
+            }
+
+            case 'u': {
+                serial_print_dec(va_arg(args, uint32_t));
+                break;
+            }
+
+            case 'x': {
+                if (long_long)
+                    serial_print_hex64(va_arg(args, uint64_t));
+                else
+                    serial_print_hex(va_arg(args, uint32_t));
+                break;
+            }
+
+            case 'p': {
+                serial_print("0x");
+                serial_print_hex64((uint64_t)(uintptr_t)va_arg(args, void *));
+                break;
+            }
+
+            default:
+                serial_write('%');
+                if (long_long)
+                    serial_print("ll");
+                serial_write(*fmt);
+                break;
+        }
+
+        fmt++;
+    }
+
+    va_end(args);
+}
+

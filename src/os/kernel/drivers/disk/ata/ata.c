@@ -1,6 +1,6 @@
 #include "ata.h"
 #include "../../../io/io.h"
-#include "../../../io/serial/serial.h"
+#include "../../../io/logger.h"
 #include "../../../mem_manager/manager.h"
 #include "../common.h"
 
@@ -69,13 +69,13 @@ disk_device_t* ATA_identify(uint32_t chann, uint32_t sub){
     uint8_t status = wait_for_data(chann);
 
     if(status & 0x01){
-        serial_print("ATA Identify fail\n");
+        LOG_ERROR("ATA Identify fail");
         device->type = DISK_NONE;
         return device;
     }
 
     if (!(status & 0x08)){
-        serial_print("ATA Identify: no data\n");
+        LOG_ERROR("ATA Identify: no data");
         device->type = DISK_NONE;
         return device;
     }
@@ -158,12 +158,12 @@ bool ATA_read(disk_device_t *disk, uint64_t lba, uint16_t *buff){
     uint8_t status = wait_for_data(disk->chann_main);
 
     if (status & 0x01) {
-        serial_printLN("ATA read device error");
+        LOG_ERROR("ATA read device error");
         return false;
     }
 
     if (!(status & 0x08)) {
-        serial_printLN("ATA read device no data");
+        LOG_ERROR("ATA read device no data");
         return false;
     }
 
@@ -207,12 +207,12 @@ bool ATA_write(disk_device_t *disk, uint64_t lba, uint16_t *buff){
     uint8_t status = wait_for_data(disk->chann_main);
 
     if (status & 0x01) {
-        serial_printLN("ATA write device error");
+        LOG_ERROR("ATA write device error");
         return false;
     }
 
     if (!(status & 0x08)) {
-        serial_printLN("ATA write device no data");
+        LOG_ERROR("ATA write device no data");
         return false;
     }
 

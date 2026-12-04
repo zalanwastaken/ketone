@@ -25,7 +25,7 @@ void init(){
     LOG("================================");
 
     *kernel_size_SECTORS += 4; //? some offset
-    LOG_INFO("Kernel size: %u", (*kernel_size_SECTORS)*512);
+    LOG_INFO("Kernel size: %x", (*kernel_size_SECTORS)*512);
     //?              root heap: 1 GiB                                          256 MiB
     mem_manager_init(0x40000000,      *kernel_size_SECTORS, (uint32_t*)0x8F04, 0x10000000);
     if(!ACPI_init()){

@@ -1,7 +1,7 @@
 #include "pcie.h"
 #include "../common.h"
 
-#include "../../../io/serial/serial.h"
+#include "../../../io/logger.h"
 #include "../../../mem_manager/manager.h"
 #include "../../../utils.h"
 
@@ -57,7 +57,7 @@ static bool PCIE_remap_BAR(component_device_t *device, uint8_t bar_IDX, uint64_t
     uint32_t newLow = 0;
     if(device->bar[bar_IDX].is_IO){
         if(newBase > UINT32_MAX || (newBase & 3u) || newBase+device->bar[bar_IDX].bar_size > UINT32_MAX){
-            serial_printLN("PCIE BAR REMAP err: base too large");
+            LOG_ERROR("PCIE BAR REMAP err: base too large");
             return false;
         }
 
@@ -65,15 +65,15 @@ static bool PCIE_remap_BAR(component_device_t *device, uint8_t bar_IDX, uint64_t
     }else{
         uint64_t align_mask = device->bar[bar_IDX].bar_size - 1;
         if(device->bar[bar_IDX].bar_size == 0){
-            serial_printLN("PCIE BAR REMAP err: size = 0");
+            LOG_ERROR("PCIE BAR REMAP err: size = 0");
             return false;
         }
         if((newBase & align_mask)){
-            serial_printLN("PCIE BAR REMAP err: unaligned base");
+            LOG_ERROR("PCIE BAR REMAP err: unaligned base");
             return false;
         }
         if(!device->bar[bar_IDX].is_64_bits && newBase > UINT32_MAX || newBase+device->bar[bar_IDX].bar_size > UINT32_MAX){
-            serial_printLN("PCIE BAR REMAP err: base too large");
+            LOG_ERROR("PCIE BAR REMAP err: base too large");
             return false;
         }
 
@@ -113,7 +113,7 @@ static bool PCIE_remap_BAR(component_device_t *device, uint8_t bar_IDX, uint64_t
 
         PCIE_write16(data->MCFG_entry.base_address, device->bus, device->device, device->function, 0x04, command);
 
-        serial_printLN("PCIE BAR REMAP err: base not set");
+        LOG_ERROR("PCIE BAR REMAP err: base not set");
         return false;
     }
 
@@ -126,19 +126,16 @@ static bool PCIE_remap_BAR(component_device_t *device, uint8_t bar_IDX, uint64_t
 bool PCIE_init(){
     mcfg_t *MCFG_a = (mcfg_t*)ACPI_get_table("MCFG");
     if(MCFG_a == NULL){
-        serial_printLN("PCIE Unable to get MCFG table");
+        LOG_ERROR("PCIE Unable to get MCFG table");
         return false;
     }
 
     uint32_t entry_count = (MCFG_a->header.length - 44) / sizeof(mcfg_entry_t);
     for(uint64_t i = 0; i<entry_count; i++){
         mcfg_entry_t *MCFG_entry = &(MCFG_a->entries[i]);
-        serial_print("ECAM base:");
-        serial_print_hexLN(MCFG_entry->base_address);
-        serial_print("Start bus:");
-        serial_print_hexLN(MCFG_entry->start_bus);
-        serial_print("End bus:");
-        serial_print_hexLN(MCFG_entry->end_bus);
+        LOG_INFO("ECAM base: %x", MCFG_entry->base_address);
+        LOG_INFO("Start bus: %x", MCFG_entry->start_bus);
+        LOG_INFO("End bus: %x", MCFG_entry->end_bus);
     }
 
     MCFG = MCFG_a;
@@ -302,22 +299,17 @@ component_device_t* PCIE_get_devices(size_t *devices_size){
             }
             void *BAR_buff = k_bump_alloc_aligned(devices[i].bar[f].bar_size, devices[i].bar[f].bar_size);
             if(BAR_buff == NULL){
-                serial_print("BAR size: ");
-                serial_print_hex64LN(devices[i].bar[f].bar_size);
-                serial_printLN("cant find memory");
+                LOG_ERROR("BAR size: %llx", devices[i].bar[f].bar_size);
+                LOG_ERROR("cant find memory");
                 continue;
             }
             uint64_t old = devices[i].bar[f].base;
             bool remapped = PCIE_remap_BAR(&(devices[i]), f, (uint64_t)BAR_buff);
             uint64_t new = devices[i].bar[f].base;
             if(remapped){
-                serial_printLN("BAR remapped");
-                serial_print_hex64(old);
-                serial_print(" TO ");
-                serial_print_hex64LN(new);
-                serial_printLN("----");
+                LOG_INFO("BAR remapped %llx TO %llx", old, new);
             }else{
-                serial_printLN("BAR remap fail");
+                LOG_ERROR("BAR remap fail");
                 halt();
             }
         }
@@ -340,18 +332,9 @@ void PCIE_print_devices(){
                     if(vendor_id == 0xFFFF){
                         continue;
                     }
-                    serial_print("----");
-                    serial_print_hex(bus);
-                    serial_print(":");
-                    serial_print_hex(device);
-                    serial_print(".");
-                    serial_print_hex(function);
-                    serial_printLN("----");
-
-                    serial_print_hex(vendor_id);
-                    serial_print(" as ");
-                    serial_printLN(COMPONENT_vendor_name(vendor_id));
-                    serial_print_hexLN(device_id);
+                    LOG_INFO("----%x:%x.%x----", bus, device, function);
+                    LOG_INFO("%x as %s", vendor_id, COMPONENT_vendor_name(vendor_id));
+                    LOG_INFO("%x", device_id);
 
                     uint32_t class_info = PCIE_read32(MCFG_entry->base_address, bus, device, function, 0x08);
                     uint8_t revision  =  class_info        & 0xFF;
@@ -359,12 +342,9 @@ void PCIE_print_devices(){
                     uint8_t subclass  = (class_info >> 16) & 0xFF;
                     uint8_t class_code = (class_info >> 24) & 0xFF;
 
-                    serial_print("Class: ");
-                    serial_print_hexLN(class_code);
-                    serial_print("Sub class: ");
-                    serial_print_hexLN(subclass);
-                    serial_print("prog if: ");
-                    serial_print_hexLN(prog_if);
+                    LOG_INFO("Class: %x", class_code);
+                    LOG_INFO("Sub class: %x", subclass);
+                    LOG_INFO("prog if: %x", prog_if);
                 }
             }
         }

@@ -2,7 +2,7 @@
 #include "../io/serial/serial.h"
 #include "../utils.h"
 #include "../drivers/acpi/acpi.h"
-
+#include "../io/logger.h"
 
 #define MAPPED_LIMIT 0x100000000ULL
 
@@ -138,9 +138,7 @@ static bool find_mmio_hole(uint64_t *out_base, uint64_t *out_end){
         uint64_t end  = e[i].base_address + (((uint64_t)e[i].end_bus + 1) << 20);
         range_add(base, end);
 
-        serial_print("ECAM seg ");  serial_print_hexLN(e[i].segment_group);
-        serial_print_hex64LN(base);
-        serial_print_hex64LN(end);
+        LOG_INFO("ECAM seg %llx %llx %llx", base, end, e[i].segment_group);
     }
 
     // 3. insertion sort by base (at most ~70 entries)
@@ -190,8 +188,7 @@ static bool low_heap_init(size_t low_heap_size){
     low_heap->start_addr = ((uintptr_t)low_heap->blocks + nblocks * sizeof(allocation_t) + 0xFFF) & ~(uintptr_t)0xFFF;
 
 
-    serial_print("MEMORY MAN: low region at: ");
-    serial_print_hex64LN(low_heap->start_addr);
+    LOG_INFO("MEMORY MAN: low region at: %llx", low_heap->start_addr);
 
     for(uint64_t i = 0; i < nblocks; i++){
         low_heap->blocks[i].end_block   = 0;
@@ -206,18 +203,16 @@ bool init_MMIO_region(){
     uint64_t end_hole = 0;
     bool success = find_mmio_hole(&start_hole, &end_hole);
     if(success){
-        serial_print("MMIO hole start: ");
-        serial_print_hex64LN(start_hole);
-        serial_print("MMIO hole end: ");
-        serial_print_hex64LN(end_hole);
+        LOG_INFO("MMIO hole start: %llx", start_hole);
+        LOG_INFO("MMIO hole end: %llx", end_hole);
     }else{
-        serial_printLN("MEMORY MAN: unable to find MMIO hole");
+        LOG_ERROR("MEMORY MAN: unable to find MMIO hole");
         return false;
     }
 
     bump_heap = (bump_heap_t*)kalloc(sizeof(bump_heap_t));
     if (bump_heap == NULL) {
-        serial_printLN("MEMORY MAN: unable to allocate bump heap");
+        LOG_ERROR("MEMORY MAN: unable to allocate bump heap");
         return false;
     }
 
@@ -262,11 +257,10 @@ void mem_manager_init(size_t size, uint32_t kernel_size_SECTORS, uint32_t *e820_
     }
 
     if (chosen == NULL) {
-        serial_printLN("MEMORY MAN: Unable to find usable memory");
+        LOG_ERROR("MEMORY MAN: Unable to find usable memory");
         halt();
     }
-    serial_print("MEMORY MAN: region at: ");
-    serial_print_hex64LN(root_heap_start);
+    LOG_INFO("MEMORY MAN: region at: %llx", root_heap_start);
 
     root_heap = (heap_t*)root_heap_start;
     root_heap->max_size = size;
@@ -300,14 +294,14 @@ void mem_manager_init(size_t size, uint32_t kernel_size_SECTORS, uint32_t *e820_
 
     e820_map *map_buff = (e820_map*)kalloc(sizeof(e820_map));
     if (map_buff == NULL){
-        serial_printLN("MEMORY MAN: map copy alloc failed");
+        LOG_ERROR("MEMORY MAN: map copy alloc failed");
         halt();
     }
     memcpy(memory_map, map_buff, sizeof(e820_map));
     memory_map = map_buff;
 
     if (!low_heap_init(low_heap_size)) {
-        serial_printLN("MEMORY MAN: Unable to setup low heap");
+        LOG_ERROR("MEMORY MAN: Unable to setup low heap");
         halt();
     }
 }
