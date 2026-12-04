@@ -13,6 +13,7 @@
 #include "io/logger.h"
 
 #include "../../version.h"
+#include "cpu_info_collector/cpuid.h"
 
 static uint32_t *kernel_size_SECTORS = (uint32_t*)0x8F00; //? placed here by the bootloader
 
@@ -101,6 +102,8 @@ void kernel_main(void){
     //PCIE_print_devices();
 
     IDT_init();
+
+    cpuid_get_basic_info();
 
     halt();
 }
