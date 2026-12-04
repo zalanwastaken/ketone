@@ -10,7 +10,7 @@
 
 #include "../../disk/common.h"
 #include "../../../mem_manager/manager.h"
-#include "../../../io/serial/serial.h"
+#include "../../../io/logger.h"
 #include "../mbr/mbr.h"
 #include "../../../utils.h"
 
@@ -71,11 +71,10 @@ exfat_instance_t EXFAT_init(disk_device_t *disk, mbr_partition_t *mbr){
         exfat_sig[i-3] = buff[i];
     }
     exfat_sig[8] = '\0';
-    serial_printLN(exfat_sig);
+    LOG_INFO("%s", exfat_sig);
 
     ret.disk = *disk;
-    serial_print("EXFAT init for: ");
-    serial_printLN(ret.disk.name);
+    LOG_INFO("EXFAT init for: %s", ret.disk.name);
     ret.partition_offset = read_u64_le(buff, 0x40);
     ret.volume_length = read_u64_le(buff, 0x48);
 
@@ -84,8 +83,7 @@ exfat_instance_t EXFAT_init(disk_device_t *disk, mbr_partition_t *mbr){
     ret.cluster_heap_offset = read_u32_le(buff, 0x58);
     ret.cluster_count = read_u32_le(buff, 0x5C);
     ret.root_cluster = read_u32_le(buff, 0x60);
-    serial_print("EXFAT root cluster at: ");
-    serial_print_hexLN(ret.root_cluster);
+    LOG_INFO("EXFAT root cluster at: %x", ret.root_cluster);
 
     ret.bytes_per_sector_shift = buff[0x6C];
     ret.sectors_per_cluster_shift = buff[0x6D];

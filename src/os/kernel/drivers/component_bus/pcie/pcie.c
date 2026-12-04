@@ -307,7 +307,7 @@ component_device_t* PCIE_get_devices(size_t *devices_size){
             bool remapped = PCIE_remap_BAR(&(devices[i]), f, (uint64_t)BAR_buff);
             uint64_t new = devices[i].bar[f].base;
             if(remapped){
-                LOG_INFO("BAR remapped %llx TO %llx", old, new);
+                LOG_DEBUG("BAR remapped %llx TO %llx", old, new);
             }else{
                 LOG_ERROR("BAR remap fail");
                 halt();

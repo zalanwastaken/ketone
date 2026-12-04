@@ -4,7 +4,7 @@ CC = gcc
 LD = gcc
 AS = nasm
 
-CFLAGS = -m64 -ffreestanding -pedantic -msse2 -mmmx -msse -fno-pie -fno-pic -fno-stack-protector -fno-omit-frame-pointer -fno-optimize-sibling-calls -c
+CFLAGS = -m64 -ffreestanding -pedantic -msse2 -mmmx -msse -fno-pie -fno-pic -fno-stack-protector -fno-omit-frame-pointer -fno-optimize-sibling-calls -Wall -Wextra -fmacro-prefix-map=src/os/= -c
 LDFLAGS = -m64 -ffreestanding -fno-pie -fno-pic -no-pie -nostdlib -fno-stack-protector -fno-optimize-sibling-calls -fno-omit-frame-pointer -Wl,--oformat=binary -T link.ld
 ASFLAGS = -f elf64
 
@@ -94,5 +94,12 @@ debug: all
 	qemu-system-x86_64 -drive format=raw,file=build/os.img -m 4G -serial stdio -audiodev alsa,id=snd0 -machine pcspk-audiodev=snd0 -vga qxl -machine q35 -s -S -d int,cpu_reset -no-reboot -D tmp/qemu.log
 
 # ---- clean ----
-clean:
+clean: all
+	rm -rf build/os
+	rm -rf build/bootloader.bin
+	rm -rf build/bootloader_s2.bin
+	rm -rf build/kernel.bin
+	rm -rf build/os.img
+
+clean-all: all
 	rm -rf build
