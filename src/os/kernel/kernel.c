@@ -16,14 +16,17 @@
 #include "cpu_info_collector/cpuid.h"
 
 static uint32_t *kernel_size_SECTORS = (uint32_t*)0x8F00; //? placed here by the bootloader
+static cpu_info_t cpu_info;
 
-void init(){
+static void init(){
     serial_init();
     LOG("================================");
     LOG("|             KETONE           |");
     LOG("|             "VER"            |");
     LOG("|             "VER_CODENAME"          |");
     LOG("================================");
+
+    cpu_info = cpuid_get_basic_info();
 
     *kernel_size_SECTORS += 4; //? some offset
     LOG_INFO("Kernel size: %x", (*kernel_size_SECTORS)*512);
@@ -102,8 +105,6 @@ void kernel_main(void){
     //PCIE_print_devices();
 
     IDT_init();
-
-    cpuid_get_basic_info();
 
     halt();
 }

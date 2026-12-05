@@ -13,7 +13,9 @@ typedef struct {
     uint32_t max_extended_leaf;
 
     uint32_t family;
+    uint32_t ext_family;
     uint32_t model;
+    uint32_t ext_model;
     uint32_t stepping;
 
     uint32_t logical_processors;
