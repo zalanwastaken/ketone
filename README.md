@@ -37,6 +37,13 @@ Running on real hardware is **not recommended yet** unless you know exactly what
 
 QEMU is your friend.
 
+## Testing
+Unit tests for pure-logic kernel code are written in C (no extra tooling) and live in `tests/`. They compile the kernel sources for the host and run without QEMU:
+```bash
+    make test
+```
+Only `gcc` and `make` are needed. Hardware-facing drivers (ATA/SATA/PCIe/APIC/...) are not exercised.
+
 ## Roadmap
 Planned areas include:
 * 🟩 64-bit boot
