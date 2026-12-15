@@ -4,6 +4,7 @@
 
 #include "../io/io.h"
 #include "../utils.h"
+#include "../cpu_info_collector/cpuid.h"
 #include "../io/logger.h"
 #include "../mem_manager/manager.h"
 
@@ -121,6 +122,11 @@ void cpu_exception_handler(uint8_t exception, interrupt_frame_t *reg) {
     halt(); //? or it will return
 }
 
+void SV_handler(interrupt_frame_t *reg) {
+    LOG_DEBUG("SV caught !");
+    halt();
+}
+
 static void IDT_set_gate(uint8_t vector, void (*handler)(void), uint8_t attributes, uint8_t ist){
     uint64_t address = (uint64_t)handler;
 
@@ -135,22 +141,29 @@ static void IDT_set_gate(uint8_t vector, void (*handler)(void), uint8_t attribut
     IDT[vector].reserved = 0;
 }
 
-void IDT_init(void) {
+void IDT_init(cpu_info_t cpu_info) {
     IDTR.limit = sizeof(IDT) - 1;
     IDTR.base = (uint64_t)&IDT;
 
     memset(&IDT, 0, sizeof(IDT));
 
+    //* 0x0 to 0x19
     for (uint8_t i = 0; i<32; i++) {
         IDT_set_gate(i, exception_handlers[i], 0x8E, 0);
     }
+    //* 0x20 to 0xFF
     for (uint16_t i = 32; i<256; i++) {
         IDT_set_gate(i, just_pass, 0x8E, 0);
     }
 
-    APIC_init();
+    IDT_set_gate(255, pass_SV,0x8E, 0); //? LAPIC_SPURIOUS_VECTOR
+
+    APIC_init(cpu_info);
 
     IDT_load(&IDTR);
 
+    //? cpu exception
     //asm volatile("int3");
+    //? SV catch
+    //asm volatile("int $0xFF");
 }

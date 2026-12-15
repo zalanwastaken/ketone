@@ -4,5 +4,6 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-bool APIC_init();
+#include "../../cpu_info_collector/cpuid.h"
 
+bool APIC_init(cpu_info_t cpu_info);

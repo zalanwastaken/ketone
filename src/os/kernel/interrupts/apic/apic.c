@@ -5,15 +5,36 @@
 #include "../../utils.h"
 #include "../../io/logger.h"
 #include "../../mem_manager/manager.h"
+#include "../../cpu_info_collector/cpuid.h"
 
 #define IA32_APIC_BASE 0x1B
 
 #define APIC_BASE_ENABLE (1ULL << 11)
 #define APIC_BASE_X2APIC (1ULL << 10)
+#define APIC_BASE_MASK 0x0000000FFFFFF000ULL //? this might look like a magic number and it is exactly that
+
+#define LAPIC_REG_ID       0x020
+#define LAPIC_REG_VERSION  0x030
+#define LAPIC_REG_TPR      0x080
+#define LAPIC_REG_EOI      0x0B0
+#define LAPIC_REG_SVR      0x0F0
+
+#define LAPIC_REG_SVR 0x0F0
+
+#define LAPIC_SVR_ENABLE       (1 << 8)
+#define LAPIC_SPURIOUS_VECTOR  0xFF
 
 static MADT_t *MADT;
 static MADT_info_t MADT_info;
 static volatile uint32_t *LAPIC;
+
+static inline uint32_t LAPIC_read(uint32_t offset) {
+    return LAPIC[offset / 4];
+}
+
+static inline void LAPIC_write(uint32_t offset, uint32_t value) {
+    LAPIC[offset / 4] = value;
+}
 
 static bool parse_MADT(MADT_t *MADT, MADT_info_t **ret){
     if (MADT == NULL) {
@@ -46,7 +67,7 @@ static bool parse_MADT(MADT_t *MADT, MADT_info_t **ret){
             }
             case 1: {
                 if (entry->length < sizeof(MADT_IO_apic_t))
-                    return NULL;
+                    return false;
 
                 if ((*ret)->IO_apic_count < MADT_MAX_IOAPICS) {
                     (*ret)->IO_apics[(*ret)->IO_apic_count++] = *(MADT_IO_apic_t*)ptr;
@@ -66,7 +87,7 @@ static bool parse_MADT(MADT_t *MADT, MADT_info_t **ret){
 
             case 5: {
                 if (entry->length < sizeof(MADT_L_apic_override_t))
-                    return NULL;
+                    return false;
 
                 MADT_L_apic_override_t *override = (MADT_L_apic_override_t *)ptr;
 
@@ -108,7 +129,41 @@ static inline void wrmsr(uint32_t msr, uint64_t value) {
     );
 }
 
-bool L_APIC_init(uint64_t physical_address) {
+static bool LAPIC_set_base(uint64_t address) {
+    if (address & 0xFFF) return false;
+
+    uint64_t apic_base = rdmsr(IA32_APIC_BASE);
+
+    apic_base &= ~APIC_BASE_MASK;
+    apic_base |= address & APIC_BASE_MASK;
+
+    wrmsr(IA32_APIC_BASE, apic_base);
+
+    return (rdmsr(IA32_APIC_BASE) & APIC_BASE_MASK) == address;
+}
+
+
+static bool LAPIC_SVR_init(void) {
+    uint32_t svr = LAPIC_read(LAPIC_REG_SVR);
+
+    svr &= ~0xFF;
+    svr |= LAPIC_SPURIOUS_VECTOR;
+    svr |= LAPIC_SVR_ENABLE;
+
+    LAPIC_write(LAPIC_REG_SVR, svr);
+
+    uint32_t readback = LAPIC_read(LAPIC_REG_SVR);
+
+    if ((readback & 0x1FF) != (svr & 0x1FF)) {
+        LOG_ERROR("LAPIC SVR initialization failed!");
+        return false;
+    }
+
+    LOG_INFO("LAPIC SVR initialized! vector: 0x%x", readback & 0xFF);
+    return true;
+}
+
+static bool L_APIC_init(uint64_t physical_address) {
     uint64_t apic_msr = rdmsr(IA32_APIC_BASE);
 
     if (apic_msr & APIC_BASE_X2APIC) {
@@ -116,27 +171,44 @@ bool L_APIC_init(uint64_t physical_address) {
         return false;
     }
 
-    // Ensure the APIC address is page-aligned.
+    //? Ensure the APIC address is page-aligned.
     if (physical_address & 0xFFF) {
         return false;
     }
 
-    // Configure the physical base and enable xAPIC.
+    //? Configure the physical base and enable xAPIC.
     apic_msr &= ~0x000FFFFFFFFFF000ULL;
     apic_msr |= physical_address;
     apic_msr |= APIC_BASE_ENABLE;
 
     wrmsr(IA32_APIC_BASE, apic_msr);
 
-    // Identity mapping is currently used by Ketone.
+    LOG_DEBUG("LAPIC phy addr %xll", physical_address);
+
+    //* Identity mapping is currently used by Ketone.
     LAPIC = (volatile uint32_t *)(uintptr_t)physical_address;
 
+    uint32_t id = LAPIC_read(LAPIC_REG_ID);
+    uint32_t version = LAPIC_read(LAPIC_REG_VERSION);
+
+    if (!LAPIC_SVR_init()) {
+        halt();
+    }
+
     LOG_INFO("APIC: Local APIC enabled");
+
+    LOG_INFO("LAPIC ID: %x", id >> 24);
+    LOG_INFO("LAPIC Version: %x", version & 0xFF);
+    LOG_INFO("Maximum LVT: %u", (version >> 16) & 0xFF);
 
     return true;
 }
 
-bool APIC_init() {
+bool APIC_init(cpu_info_t cpu_info) {
+    if (!cpu_info.features.apic) {
+        return false;
+    }
+
     rsdt_header_t *MADT_acpi = ACPI_get_table("APIC");
     if (MADT_acpi == NULL) {
         LOG_ERROR("APIC: table not found");
@@ -158,9 +230,25 @@ bool APIC_init() {
         LOG_INFO("IO APIC: #%u  %llx  %llx", i, (uint64_t)MADT_info.IO_apics[i].IO_apic_id, (uint64_t)MADT_info.IO_apics[i].address);
     }
 
-    LOG_INFO("LOCAL APIC: %llx", MADT_info.L_apic_address);
+    uint64_t new_LAPIC_addr = (uint64_t)k_bump_alloc_aligned(0x1000, 0x1000);
+    LAPIC_set_base(new_LAPIC_addr);
+    uint64_t LAPIC_addr = MADT_info.L_apic_address;
+    LAPIC = (volatile uint32_t*)new_LAPIC_addr;
+    uint8_t LAPIC_ver = LAPIC_read(LAPIC_REG_VERSION) & 0xFF;
+    bool valid = LAPIC_ver != 0 &&
+                 LAPIC_ver != 0xFF;
 
-    L_APIC_init(MADT_info.L_apic_address);
+    //? read the addr and verify it back
+    if ((rdmsr(IA32_APIC_BASE) & APIC_BASE_MASK) != new_LAPIC_addr || !valid) {
+        LOG_ERROR("LAPIC relocation not supported or unable to relocate LAPIC! using MADT addr");
+        //! we also just wasted the bump allocated MMIO region since there is no way to free it
+        //TODO fix the issue mentioned above
+    }else {
+        LAPIC_addr = new_LAPIC_addr;
+        LOG_INFO("Relocating LAPIC");
+    }
+
+    L_APIC_init(LAPIC_addr);
 
     return true;
 }

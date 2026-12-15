@@ -81,3 +81,4 @@ static void (*exception_handlers[32])(void) = {
 extern void IDT_load(idtr_t *IDTR);
 
 extern void just_pass(void);
+extern void pass_SV(void);

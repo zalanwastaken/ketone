@@ -104,7 +104,7 @@ void kernel_main(void){
 
     //PCIE_print_devices();
 
-    IDT_init();
+    IDT_init(cpu_info);
 
     halt();
 }

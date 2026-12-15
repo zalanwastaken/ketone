@@ -3,6 +3,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include "../cpu_info_collector/cpuid.h"
 
 typedef struct __attribute__((packed)){
     uint16_t offset_low;
@@ -19,4 +20,4 @@ typedef struct __attribute__((packed)) {
     uint64_t base;
 } idtr_t;
 
-void IDT_init(void);
+void IDT_init(cpu_info_t cpu_info);
