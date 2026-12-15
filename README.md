@@ -55,7 +55,7 @@ Planned areas include:
 * 🟦 ACPI
 * 🟦 PCI and PCIe
 * 🟩 SATA
-* 🟥 Interrupt handling
+* 🟨 Interrupt handling
 
 ### Key
 * 🟩 done
